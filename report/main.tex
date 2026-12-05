@@ -1,0 +1,353 @@
+% ============================================================
+%  深圳大学实验报告 · Project 2: Classifier Visualization
+% ============================================================
+
+\documentclass[a4paper,12pt]{article}
+
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\IfFontExistsTF{Noto Serif CJK SC}
+    {\setCJKmainfont{Noto Serif CJK SC}}
+    {\setCJKmainfont[AutoFakeBold=2]{SimSun}}
+
+\usepackage{geometry}
+\geometry{left=0.9in, right=0.9in, top=0.9in, bottom=0.9in}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0pt}
+\emergencystretch=3em
+
+\usepackage{longtable}
+\usepackage{graphicx}
+\graphicspath{{figs/}}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{calc, positioning, arrows.meta}
+\usepackage{verbatim}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage{caption}
+\captionsetup{font=small, labelfont=bf, skip=4pt}
+\captionsetup[figure]{justification=centering}
+\captionsetup[table]{justification=centering}
+\fvset{fontsize=\footnotesize}
+\usepackage{url}
+\urlstyle{tt}
+\usepackage{float}
+\usepackage{needspace}
+\usepackage{amsmath}
+\usepackage[compact]{titlesec}
+\titlespacing*{\section}{0pt}{1.6ex plus .3ex}{1.0ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex}{0.6ex}
+
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{4pt plus 1pt minus 1pt}%
+  \setlength{\belowdisplayskip}{4pt plus 1pt minus 1pt}%
+  \setlength{\intextsep}{5pt plus 1pt}%
+  \setlength{\topsep}{3pt}%
+}
+
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+
+\fancyhf{}
+\fancyhead[C]{}
+\fancyhead[R]{}
+
+\begin{document}
+
+% ============================================================
+% 封面页
+% ============================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    \Huge{\textbf{深 \ 圳 \ 大 \ 学 \ 实 \ 验 \ 报 \ 告}}\\[1.5cm]
+
+    {\Large\textbf{课程名称}\quad\underline{\makebox[8cm][c]{Python程序设计}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{项目名称}}
+    \underline{\makebox[8cm][c]{project2-visualization}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{学 \quad \quad 院}}
+    \underline{\makebox[8cm][c]{人工智能学院}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{专 \quad \quad 业}}
+    \underline{\makebox[8cm][c]{人工智能}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{指导教师}}
+    \underline{\makebox[8cm][c]{舒婷}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{报 \quad 告 \quad 人}}
+    \underline{\makebox[3cm][c]{黄英桐}}
+    \hspace{0.5cm}
+    \textbf{学号}
+    \underline{\makebox[3cm][c]{2025681014}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{实验时间}}
+    \underline{\makebox[8cm][c]{2026/12/05}}}\\[0.5cm]
+    {\Large
+    \noindent\makebox[3.2cm][l]{\textbf{提交时间}}
+    \underline{\makebox[8cm][c]{2026/12/05}}}\\[1.5cm]
+
+    \vfill
+    \Large{\textbf{教务处制}}
+\end{titlepage}
+
+\newpage
+
+% ============================================================
+% 正文
+% ============================================================
+
+\section{实验目的}
+
+本实验使用 Matplotlib 对 Iris 数据集上的分类结果进行可视化。具体工作包括四项：在花瓣长与花瓣宽构成的平面上比较逻辑回归和随机森林的决策区域；绘制 versicolor/virginica 二分类模型的三维 0.5 决策平面；展示同一模型在三维空间中的概率分布；并在上述结果之外增加一个有明确解释的扩展。实验重点在于呈现模型的决策几何与置信度，而非追求更高的分类准确率。
+
+\textcolor{red}{本人完成了 \texttt{tasks.py} 中的四个绘图函数和 \texttt{task4\_replay.py} 中的扩展实现；\texttt{main.py} 的数据划分、模型拟合与保存流程由课程提供。}
+
+\section{实验概述}
+
+\subsection{数据与评估}
+
+Iris 数据集包含 150 朵花，三个类别各 50 朵。二维部分使用花瓣长与花瓣宽；三维部分使用花萼宽、花瓣长和花瓣宽，并只保留 100 朵非 setosa 样本。二维数据按类别分层划分为 105 个训练样本和 45 个验证样本，随机种子为 42；标准化器仅在训练集上拟合。三维模型直接使用原始厘米值，不经过标准化。
+
+\subsection{探针网格}
+
+分类器只能对给定坐标给出预测，无法直接生成连续的区域。为得到完整的决策图，需要在特征空间中构造一批坐标作为探针，再对每个探针调用模型。二维使用 $160\times120=19200$ 个探针，预测结果经 \texttt{reshape} 还原为网格；三维使用 $11\times15\times11=1815$ 个探针，并按概率着色。探针是人为构造的模型输入，并非真实测量样本。
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners, align=center, minimum height=1.1cm,
+              text width=2.2cm, fill=blue!4, font=\small},
+  arrow/.style={-{Stealth}, thick}
+]
+\node[box] (data) {Iris 数据\\150 朵};
+\node[box, right=0.4cm of data] (model) {拟合好的分类器\\logistic / forest};
+\node[box, right=0.4cm of model] (grid) {探针网格\\$160\times120$};
+\node[box, right=0.4cm of grid] (pred) {预测\\类别 / 概率};
+\node[box, right=0.4cm of pred, draw=red, fill=red!5] (fig) {图\\2D 与 3D};
+\draw[arrow] (data) -- (model);
+\draw[arrow] (model) -- (grid);
+\draw[arrow] (grid) -- (pred);
+\draw[arrow] (pred) -- (fig);
+\end{tikzpicture}
+\caption{流程。探针网格把“一次只回答一个坐标”的分类器变成一张完整的图。红框是本人实现的绘图部分。}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}l@{\hspace{1.2em}}l@{\hspace{1.2em}}l@{\hspace{1.2em}}l@{}}
+\hline
+视图 & 特征 & 模型 & 输出 \\
+\hline
+二维区域 / 概率 & 花瓣长、花瓣宽 & logistic、forest & 4 PNG \\
+三维边界 & 花萼宽、花瓣长、花瓣宽 & 二分类 logistic & 1 PNG \\
+三维概率 & 同上 & 二分类 logistic & 1 PNG \\
+回放 / 校准 & 花瓣长、花瓣宽 & 保存的线性状态 & PNG + GIF \\
+\hline
+\end{tabular}
+\caption{各部分使用的特征与模型}
+\label{tab:setup}
+\end{table}
+
+\section{实验实现}
+
+\texttt{main.py} 负责数据读取、划分、标准化、模型拟合和结果保存；\texttt{tasks.py} 只负责绘图。两者分离后，修改图形不需要重新训练模型。
+
+下面三段代码节选 \texttt{tasks.py} 与 \texttt{task4\_replay.py}，省略注释和部分行；红色行为本人实现的部分。
+
+\subsection{二维对比}
+
+\texttt{plot\_regions} 使用 \texttt{contourf} 按 $[-0.5,0.5,1.5,2.5]$ 绘制三块预测区域，再将 150 个真实样本按类别叠加；背景与散点使用相同的颜色映射。\texttt{plot\_probabilities} 对形状为 $(120,160,3)$ 的概率数组逐层绘图，色标固定为 0--1，三个子图共用一条色条。
+
+\needspace{8\baselineskip}
+\begin{center}
+\begin{Verbatim}[commandchars=\\\{\},frame=single,rulecolor=\color{black!40}]
+{\color{red}ax.contourf(xx, yy, region,}
+{\color{red}            levels=[-0.5, 0.5, 1.5, 2.5],}
+{\color{red}            colors=colors, alpha=0.35)}
+
+{\color{red}for k, name in enumerate(names):}
+{\color{red}    ax.scatter(X[y == k, 0], X[y == k, 1],}
+{\color{red}               c=colors[k], edgecolor="k",}
+{\color{red}               linewidths=0.4, s=18, label=name)}
+\end{Verbatim}
+\end{center}
+
+\subsection{三维视图}
+
+\texttt{plot\_boundary\_3d} 从 \texttt{model.coef\_[0]} 与截距中取出平面参数，解出 $x_4=-(w_2x_2+w_3x_3+b)/w_4$，并使用 \texttt{plot\_surface} 绘制平面；超出样本高度范围的部分被裁去，以避免 $z$ 轴被过度拉伸。\texttt{plot\_probability\_3d} 在三个特征方向上构造 1815 个探针，从 \texttt{classes\_} 中定位 virginica 所在的列，并按该列概率着色。
+
+\needspace{8\baselineskip}
+\begin{center}
+\begin{Verbatim}[commandchars=\\\{\},frame=single,rulecolor=\color{black!40}]
+{\color{red}w2, w3, w4 = model.coef_[0]}
+{\color{red}b = model.intercept_[0]}
+{\color{red}x2 = np.linspace(X[:, 0].min(), X[:, 0].max(), 30)}
+{\color{red}x3 = np.linspace(X[:, 1].min(), X[:, 1].max(), 30)}
+{\color{red}X2, X3 = np.meshgrid(x2, x3)}
+{\color{red}X4 = -(w2 * X2 + w3 * X3 + b) / w4}
+{\color{red}ax.plot_surface(X2, X3, X4, alpha=0.35, color="0.6")}
+\end{Verbatim}
+\end{center}
+
+\subsection{扩展}
+
+\texttt{draw\_frame} 使用一组保存的 $(W,b)$ 直接计算预测区域，无需重新训练。\texttt{task4\_replay.py} 重建 \texttt{main.py} 中的划分与标准化器，绘制 epoch 0、15 和 300 的三个状态，计算训练/验证准确率曲线与可靠性图，并将 61 帧合成为 GIF。
+
+\needspace{8\baselineskip}
+\begin{center}
+\begin{Verbatim}[commandchars=\\\{\},frame=single,rulecolor=\color{black!40}]
+{\color{red}W, b = state}
+{\color{red}region = (grid @ W + b).argmax(axis=1).reshape(shape)}
+
+{\color{red}probs = softmax(Xval_std @ weights[epoch] + biases[epoch])}
+{\color{red}conf = probs.max(axis=1)}
+{\color{red}correct = probs.argmax(axis=1) == y[val]}
+\end{Verbatim}
+\end{center}
+
+\textcolor{red}{上述绘图函数与回放/校准脚本均由本人完成；数据与模型流程使用课程提供的 \texttt{main.py}。}
+
+\section{实验结果}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}{0.42\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{logistic_regions.png}
+\end{minipage}\hfill
+\begin{minipage}{0.42\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{forest_regions.png}
+\end{minipage}
+\caption{预测区域与真实花朵。左：逻辑回归，验证集 41/45 = 91.1\%；右：随机森林，43/45 = 95.6\%。底色是预测，点色是真实类别。}
+\label{fig:regions}
+\end{figure}
+
+图~\ref{fig:regions} 给出二维分类结果。逻辑回归的边界由两条直线组成，验证准确率为 41/45 = 91.1\%；随机森林的边界呈横平竖直的台阶状，验证准确率为 43/45 = 95.6\%。setosa 在两模型中均被完全分开，错误集中在 versicolor 与 virginica 的重叠区域。图中显示全部 150 个样本，准确率仅统计留出的 45 个验证样本。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\linewidth]{logistic_probabilities.png}\\[1pt]
+\includegraphics[width=0.58\linewidth]{forest_probabilities.png}
+\caption{三类概率图，色标统一为 0--1。上：逻辑回归，过渡平滑；下：随机森林，接近块状。A 点 $(5.0,1.2)$ 的三类概率为 0.01、0.85、0.14。}
+\label{fig:probabilities}
+\end{figure}
+
+图~\ref{fig:probabilities} 将三类概率分别绘制。逻辑回归的概率过渡较为平滑，随机森林的概率在多数区域接近 0 或 1，呈块状分布。三幅子图使用统一的 0--1 色标，可以直接比较。在探针 A$(5.0,1.2)$ 处，三类概率分别为 0.01、0.85 和 0.14。
+
+\begin{figure}[htbp]
+\centering
+\begin{minipage}{0.42\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{boundary_3d.png}
+\end{minipage}\hfill
+\begin{minipage}{0.42\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{probability_3d.png}
+\end{minipage}
+\caption{二分类模型的三维视图。左：$P(\text{virginica})=0.5$ 的平面；右：$11\times15\times11$ 探针上的概率场。0.5 的过渡带与平面重合。}
+\label{fig:3d}
+\end{figure}
+
+图~\ref{fig:3d} 将决策平面与概率场并列展示。灰色平面为 $q=0.5$ 的等值面，概率由平面向两侧逐渐升高或降低，0.5 的过渡带与平面位置一致。该二分类模型的 \texttt{classes\_=[1,2]}，virginica 位于第 2 列（索引 1），与三分类模型中的第 3 列不同。
+
+\begin{figure}[htbp]
+\centering
+\fcolorbox{red}{white}{\includegraphics[width=0.64\linewidth]{task4_replay.png}}
+\caption{\textcolor{red}{本人的扩展。}上：epoch 0、15、300 三帧；左下：训练与验证准确率；右下：45 朵验证花的可靠性图。红框标出扩展输出。}
+\label{fig:extension}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{@{}l@{\hspace{2em}}c@{\hspace{2em}}c@{\hspace{2em}}c@{}}
+\hline
+模型 & 正确 / 45 & 验证准确率 & 错误数 \\
+\hline
+逻辑回归 & 41 & 91.1\% & 4 \\
+随机森林 & 43 & 95.6\% & 2 \\
+\hline
+\end{tabular}
+\caption{两个分类器在同一划分上的验证结果}
+\label{tab:acc}
+\end{table}
+
+\section{讨论}
+
+随机森林的验证准确率比逻辑回归高 4.4 个百分点，但仅多正确分类 2 个样本。在 45 个验证样本、准确率约 0.91 的条件下，标准误约为 4.3 个百分点，上述差距约等于一个标准误，不足以说明随机森林显著更优。两者的主要差异体现在边界形状：逻辑回归只能给出线性边界，随机森林可以产生局部的轴向切分。
+
+两个模型的错误均位于花瓣长 4.5--5.6 cm、花瓣宽 1.4--1.7 cm 的重叠区域；共同误分类的两个样本位于 $(4.5,1.7)$ 和 $(5.0,1.7)$，说明仅使用这两个特征难以区分部分 versicolor 与 virginica。
+
+探针网格中包含大量没有真实样本的位置。例如在 $(6.5,0.3)$ 处，逻辑回归给出 versicolor 的概率 0.97，随机森林则给出 $0.45/0.22/0.33$ 的接近均匀分布。此类位置的颜色属于模型外推，不能视为数据支持的结论。
+
+回放结果表明，训练同时改变了决策区域与置信度，但并非单调改善。验证准确率由 epoch 0 的 26.7\% 升至 epoch 300 的 91.1\%，最高为 epoch 125 的 95.6\%；epoch 300 的平均置信度为 78.7\%，低于 91.1\% 的准确率，整体呈保守倾向，但低置信度区间的实际准确率低于置信度。训练准确率为 97.1\%，存在轻微过拟合，验证集上的最佳状态并不在最后一轮。可靠性图仅基于 45 个验证样本，分箱后的统计波动较大。实验的局限包括：只使用一次数据划分、二维部分只使用两个特征、探针为人为构造、验证集规模较小。重复交叉验证可以得到更稳定的比较。
+
+本实验通过探针网格将分类器的点预测转换为区域图，比较了线性模型与树模型在二维平面上的差异，并用三维平面和概率场说明了二分类模型的几何结构。实现过程中主要处理了三个问题：二分类模型的类别顺序、三维模型的原始单位，以及概率图的固定色标。
+
+扩展部分回放了 301 组保存参数，表明训练会同时改变决策边界和置信度，但验证准确率并不随训练轮数单调提高。可靠性图受 45 个验证样本的限制，只作定性参考。
+
+\paragraph{复现。}
+代码地址：\url{https://github.com/ach3rry/project2-visualization}。安装 \texttt{requirements.txt} 后，运行 \texttt{python main.py --completed} 可生成六张核心图，运行 \texttt{python task4\_replay.py} 可生成扩展图与 GIF；输出文件清单见 \texttt{README.md}。
+
+\newpage
+
+% ============================================================
+% 批阅与成绩评定页
+% ============================================================
+
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[thick]
+    ($(current page.north west)+(2cm,-3cm)$)
+    rectangle
+    ($(current page.south east)+(-2cm,3.5cm)$);
+\end{tikzpicture}
+
+\vspace{1cm}
+
+\noindent \textbf{指导教师批阅意见：}
+\vspace{6cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent \textbf{成绩评定：}
+\vspace{2cm}
+\hfill
+
+\vspace{1cm}
+
+\noindent
+\hfill
+\textbf{指导教师签字：}\quad\quad\quad\quad\quad\\[0.5cm]
+
+\hfill
+\textbf{年}\quad\quad
+\textbf{月}\quad\quad
+\textbf{日}\quad
+
+\vspace{1cm}
+
+\noindent \textbf{备注：}
+
+\begin{tikzpicture}[remember picture, overlay]
+  \node[
+    anchor=north west,
+    inner sep=0pt,
+    text width=\dimexpr\paperwidth-4cm\relax
+  ] at ($(current page.south west)+(2cm,3.1cm)$) {
+    \begin{minipage}{\dimexpr\paperwidth-4cm\relax}
+      \small
+      \noindent
+      \textbf{注：}\;1、报告内的项目或内容设置，可根据实际情况加以调整和补充。\\[0.2cm]
+      \phantom{\textbf{注：}\;}2、教师批改学生实验报告时间应在学生提交实验报告时间后 10 日内。
+    \end{minipage}
+  };
+\end{tikzpicture}
+
+\end{document}
